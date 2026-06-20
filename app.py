@@ -939,7 +939,9 @@ if __name__ == "__main__":
     restart_scheduler()
     if not scheduler.running:
         scheduler.start()
+    port = int(os.getenv("PORT", 3000))
+    host = os.getenv("HOST", "0.0.0.0")
     print("\n" + "="*50)
-    print("  🎯 Job Hunter — Running at http://localhost:3000")
+    print(f"  🎯 Job Hunter — Running at http://{host}:{port}")
     print("="*50 + "\n")
-    app.run(debug=False, port=3000, use_reloader=False)
+    app.run(debug=False, host=host, port=port, use_reloader=False)
