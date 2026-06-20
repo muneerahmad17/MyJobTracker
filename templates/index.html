@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Hunter — Muneer Ahmad</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0f1117;--bg2:#161b27;--bg3:#1e2535;--bg4:#252d3d;
+    --border:#2a3349;--border2:#3a4560;
+    --text:#e8edf5;--text2:#8a95b0;--text3:#5a6580;
+    --green:#22c984;--green2:#1a9e68;--green-bg:#0a2018;
+    --blue:#4a9eff;--blue-bg:#0a1628;
+    --amber:#f0a832;--amber-bg:#1e1508;
+    --red:#f05c5c;--red-bg:#1e0808;
+    --purple:#a78bfa;--purple-bg:#130e1e;
+    --radius:10px;--radius-sm:6px;
+    --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  }
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5}
+
+  /* layout */
+  .layout{display:grid;grid-template-columns:220px 1fr;height:100vh;overflow:hidden}
+  .sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:0}
+  .main{overflow-y:auto;padding:28px 32px}
+
+  /* sidebar */
+  .logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+  .logo-name{font-size:15px;font-weight:600;color:var(--text)}
+  .logo-sub{font-size:11px;color:var(--text3);margin-top:2px}
+  .logo-dot{display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;margin-right:6px;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+  nav{padding:12px 0;flex:1}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 18px;font-size:13px;color:var(--text2);cursor:pointer;transition:all 0.15s;border-left:2px solid transparent}
+  .nav-item:hover{color:var(--text);background:var(--bg3)}
+  .nav-item.active{color:var(--green);background:var(--green-bg);border-left-color:var(--green)}
+  .nav-icon{width:16px;height:16px;flex-shrink:0;opacity:0.7}
+  .nav-item.active .nav-icon{opacity:1}
+  .badge{background:var(--green);color:#000;font-size:10px;font-weight:600;padding:1px 6px;border-radius:10px;margin-left:auto}
+  .sidebar-footer{padding:14px 18px;border-top:1px solid var(--border)}
+  .sidebar-footer p{font-size:11px;color:var(--text3)}
+
+  /* tabs */
+  .tab{display:none}
+  .tab.active{display:block}
+
+  /* page header */
+  .page-header{margin-bottom:24px}
+  .page-title{font-size:20px;font-weight:600;color:var(--text)}
+  .page-sub{font-size:13px;color:var(--text2);margin-top:4px}
+
+  /* stat cards */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+  .stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+  .stat-val{font-size:26px;font-weight:600;font-family:var(--mono)}
+  .stat-lbl{font-size:11px;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:0.05em}
+  .stat-card.green .stat-val{color:var(--green)}
+  .stat-card.blue .stat-val{color:var(--blue)}
+  .stat-card.amber .stat-val{color:var(--amber)}
+
+  /* controls row */
+  .controls{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+  .btn{padding:7px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all 0.15s;font-family:var(--font)}
+  .btn-primary{background:var(--green);color:#000;border-color:var(--green)}
+  .btn-primary:hover{background:var(--green2)}
+  .btn-ghost{background:transparent;color:var(--text2);border-color:var(--border)}
+  .btn-ghost:hover{background:var(--bg3);color:var(--text)}
+  .btn-ghost.active{border-color:var(--green);color:var(--green);background:var(--green-bg)}
+  .btn:disabled{opacity:0.5;cursor:not-allowed}
+  .search-box{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 12px;color:var(--text);font-size:13px;font-family:var(--font);width:220px}
+  .search-box:focus{outline:none;border-color:var(--border2)}
+  .search-box::placeholder{color:var(--text3)}
+
+  /* job list */
+  .job-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;transition:border-color 0.15s}
+  .job-card:hover{border-color:var(--border2)}
+  .job-card.is-new{border-left:3px solid var(--green)}
+  .job-title-text{font-size:14px;font-weight:500;color:var(--text);margin-bottom:3px}
+  .job-company{font-size:13px;color:var(--text2)}
+  .job-loc{font-size:12px;color:var(--text3);margin-top:2px}
+  .job-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:4px;font-weight:400}
+  .tag-new{background:var(--green-bg);color:var(--green);border:1px solid #1a4a30}
+  .tag-kw{background:var(--bg4);color:var(--text2);border:1px solid var(--border)}
+  .job-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .btn-sm{padding:5px 12px;font-size:12px;border-radius:var(--radius-sm);cursor:pointer;font-family:var(--font);font-weight:500;border:1px solid transparent;transition:all 0.15s;white-space:nowrap}
+  .btn-apply{background:var(--blue-bg);color:var(--blue);border-color:#142040}
+  .btn-apply:hover{background:#0d1a30;text-decoration:none}
+  .btn-apply{display:inline-block;text-align:center}
+  .posted-date{font-size:11px;color:var(--text3);text-align:right}
+  .empty-state{text-align:center;padding:60px 20px;color:var(--text2)}
+  .empty-state h3{font-size:16px;margin-bottom:8px;color:var(--text)}
+  .empty-state p{font-size:13px;max-width:360px;margin:0 auto 20px;line-height:1.6}
+
+  .form-group{margin-bottom:14px}
+  .form-label{font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;display:block}
+  .form-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;color:var(--text);font-size:13px;font-family:var(--font)}
+  .form-input:focus{outline:none;border-color:var(--border2)}
+  textarea.form-input{resize:vertical;min-height:80px;line-height:1.5}
+  .resume-preview{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;font-size:11.5px;font-family:var(--mono);white-space:pre-wrap;color:var(--text2);overflow-y:auto;max-height:400px;line-height:1.65}
+  .col-left{display:flex;flex-direction:column}
+  .col-right{display:flex;flex-direction:column}
+
+  /* settings */
+  .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .settings-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px}
+  .settings-card h3{font-size:14px;font-weight:600;margin-bottom:14px;color:var(--text);padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .settings-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .settings-label{font-size:13px;color:var(--text2)}
+  .settings-label small{display:block;font-size:11px;color:var(--text3);margin-top:2px}
+  .toggle{position:relative;width:36px;height:20px;flex-shrink:0}
+  .toggle input{opacity:0;width:0;height:0}
+  .toggle-slider{position:absolute;inset:0;background:var(--bg4);border-radius:10px;cursor:pointer;transition:0.2s;border:1px solid var(--border)}
+  .toggle-slider:before{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;background:var(--text3);border-radius:50%;transition:0.2s}
+  .toggle input:checked+.toggle-slider{background:var(--green);border-color:var(--green)}
+  .toggle input:checked+.toggle-slider:before{transform:translateX(16px);background:#000}
+  .tag-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .kw-tag{background:var(--bg4);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px}
+  .kw-remove{background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;padding:0;line-height:1}
+  .kw-remove:hover{color:var(--red)}
+  .kw-add{display:flex;gap:6px;margin-top:8px}
+  .alert{padding:10px 14px;border-radius:var(--radius-sm);font-size:12px;margin-top:12px;display:none}
+  .alert.success{background:var(--green-bg);color:var(--green);border:1px solid #1a4a30}
+  .alert.error{background:var(--red-bg);color:var(--red);border:1px solid #3a1010}
+  .alert.visible{display:block}
+  select.form-input{cursor:pointer}
+  .section-divider{grid-column:1/-1;height:1px;background:var(--border);margin:4px 0}
+  .tag-time{font-size:11px;color:var(--text3);font-style:italic}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">
+    <div style="font-size:11px;color:var(--text3);margin-bottom:6px"><span class="logo-dot"></span>LIVE</div>
+    <div class="logo-name">Job Hunter</div>
+    <div class="logo-sub">Muneer Ahmad · PM Roles</div>
+  </div>
+  <nav>
+    <div class="nav-item active" onclick="switchTab('jobs')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M6 2a2 2 0 0 0-2 2v1H2.5A1.5 1.5 0 0 0 1 6.5v7A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 13.5 5H12V4a2 2 0 0 0-2-2H6zm4 3V4a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v1h4z"/></svg>
+      Job Feed
+      <span class="badge" id="new-badge" style="display:none">0</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('ai')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/><path d="M5.854 4.854a.5.5 0 1 0-.708.708l2 2a.5.5 0 0 0 .708 0l2-2a.5.5 0 0 0-.708-.708L8 6.293 5.854 4.146z"/><path d="M8 9a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1z"/></svg>
+      AI Tools
+    </div>
+    <div class="nav-item" onclick="switchTab('settings')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/><path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.892 3.433-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.892-1.64-.901-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.465l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115l.094-.319z"/></svg>
+      Settings
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <p id="last-check">Last check: —</p>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- JOBS TAB -->
+  <div id="tab-jobs" class="tab active">
+    <div class="page-header">
+      <div class="page-title">Job Feed</div>
+      <div class="page-sub">Live PM jobs scraped from LinkedIn · auto-refreshed</div>
+    </div>
+    <div class="stats">
+      <div class="stat-card green">
+        <div class="stat-val" id="stat-new">–</div>
+        <div class="stat-lbl">New jobs</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-total">–</div>
+        <div class="stat-lbl">Total tracked</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-val" id="stat-today">–</div>
+        <div class="stat-lbl">Found today</div>
+      </div>
+      <div class="stat-card amber">
+        <div class="stat-val" id="stat-alert">–</div>
+        <div class="stat-lbl">Email alerts</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn btn-primary" onclick="fetchJobs()" id="fetch-btn">
+        ↻ Check for new jobs
+      </button>
+      <button class="btn btn-ghost" id="filter-new-btn" onclick="toggleNewFilter()">
+        Show new only
+      </button>
+      <button class="btn btn-ghost" onclick="markAllRead()">Mark all read</button>
+      <input class="search-box" id="search-input" placeholder="Search jobs…" oninput="renderJobs()">
+    </div>
+    <div id="jobs-list"></div>
+  </div>
+
+  <!-- SETTINGS TAB -->
+  <div id="tab-settings" class="tab">
+    <div class="page-header">
+      <div class="page-title">Settings</div>
+      <div class="page-sub">Configure your job alerts, API keys, and search preferences</div>
+    </div>
+    <div class="settings-grid">
+      <div class="settings-card">
+        <h3>Email alerts</h3>
+        <div class="settings-row">
+          <div class="settings-label">Enable alerts<small>Get an email when new jobs are found</small></div>
+          <label class="toggle"><input type="checkbox" id="cfg-alerts-enabled"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your email (Gmail)</label>
+          <input class="form-input" id="cfg-email-sender" type="email" placeholder="yourgmail@gmail.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">App password <span style="color:var(--text3)">(Gmail → App Passwords)</span></label>
+          <input class="form-input" id="cfg-email-pass" type="password" placeholder="xxxx xxxx xxxx xxxx">
+          <div style="font-size:11px;color:var(--text3);margin-top:4px">Use Gmail App Password, not your main password</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Send alerts to</label>
+          <input class="form-input" id="cfg-email-to" type="email" placeholder="muneerahmadat@gmail.com">
+        </div>
+        <button class="btn btn-ghost" onclick="testEmail()" style="width:100%">Send test email</button>
+        <div id="email-alert" class="alert"></div>
+      </div>
+      <div class="settings-card">
+        <h3>Search configuration</h3>
+        <div class="form-group">
+          <label class="form-label">Location</label>
+          <input class="form-input" id="cfg-location" placeholder="India">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Check interval</label>
+          <select class="form-input" id="cfg-interval">
+            <option value="15">Every 15 minutes</option>
+            <option value="30">Every 30 minutes</option>
+            <option value="60">Every hour</option>
+            <option value="120">Every 2 hours</option>
+            <option value="360">Every 6 hours</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Search keywords</label>
+          <div class="tag-list" id="kw-list"></div>
+          <div class="kw-add">
+            <input class="form-input" id="kw-input" placeholder="Add keyword…" onkeydown="if(event.key==='Enter') addKeyword()">
+            <button class="btn btn-ghost" onclick="addKeyword()">Add</button>
+          </div>
+        </div>
+      </div>
+      <div class="settings-card">
+        <h3>About this app</h3>
+        <p style="font-size:13px;color:var(--text2);line-height:1.7">Job Hunter runs locally on your machine. It scrapes LinkedIn every few minutes and sends you email alerts for new PM roles — all without sharing your data anywhere.</p>
+        <p style="font-size:12px;color:var(--text3);margin-top:12px;line-height:1.6">Built for: Muneer Ahmad<br>Stack: Python + Flask</p>
+      </div>
+      <div class="settings-card">
+        <h3>Your resume</h3>
+        <div class="form-group">
+          <label class="form-label">Upload or paste your resume</label>
+          <textarea class="form-input" id="resume-text" rows="12" placeholder="Paste your resume in plain text format here. This will be used as the base for all resume actions."></textarea>
+          <button class="btn btn-primary" onclick="saveResume()" style="width:100%;margin-top:10px">💾 Save resume</button>
+          <div id="resume-alert" class="alert"></div>
+        </div>
+        <div class="form-group" style="margin-top:12px">
+          <label class="form-label">Current resume preview</label>
+          <div class="resume-preview" id="resume-preview" style="max-height:260px">Loading your resume…</div>
+        </div>
+      </div>
+      <div class="settings-card">
+        <h3>AI scoring settings (Groq)</h3>
+        <div class="form-group">
+          <label class="form-label">Groq API key</label>
+          <input class="form-input" type="password" id="cfg-groq-key" placeholder="Enter your Groq API key here" autocomplete="new-password">
+        </div>
+        <p style="font-size:12px;color:var(--text3);margin-top:10px;line-height:1.5">Get a free Groq API key from <a href="https://console.groq.com" target="_blank" style="color:#0066cc">console.groq.com</a>. The app will use Groq's free models for resume scoring and bullet tailoring.</p>
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveSettings()">Save all settings</button>
+      <div id="save-alert" class="alert" style="display:inline-flex;align-items:center"></div>
+    </div>
+  </div>
+
+  <!-- AI TOOLS TAB -->
+  <div id="tab-ai" class="tab">
+    <div class="page-header">
+      <div class="page-title">AI Tools</div>
+      <div class="page-sub">Score jobs and tailor your resume with AI</div>
+    </div>
+    <div class="settings-grid">
+      <div class="settings-card">
+        <h3>Match score</h3>
+        <div class="form-group">
+          <label class="form-label">Job description</label>
+          <textarea class="form-input" id="match-jd-text" rows="6" placeholder="Paste the job description here to score your saved resume."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="computeMatchScore()" style="width:100%;margin-top:10px">Calculate match score</button>
+        <div id="match-score-output" class="alert" style="margin-top:10px;display:block"></div>
+      </div>
+      <div class="settings-card">
+        <h3>Tailor bullet point</h3>
+        <div class="form-group">
+          <label class="form-label">Job description</label>
+          <textarea class="form-input" id="tailor-jd-text" rows="4" placeholder="Paste the job description here for bullet tailoring."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Resume bullet</label>
+          <textarea class="form-input" id="bullet-text" rows="3" placeholder="Paste one bullet point from your resume here."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="tailorBulletPoint()" style="width:100%;margin-top:10px">Tailor bullet</button>
+        <div class="form-group" style="margin-top:12px">
+          <label class="form-label">Tailored bullet</label>
+          <textarea class="form-input" id="tailored-bullet" rows="3" readonly placeholder="The tailored bullet will appear here."></textarea>
+        </div>
+        <div id="tailor-alert" class="alert" style="margin-top:10px;display:block"></div>
+      </div>
+      <div class="settings-card">
+        <h3>Edit match score prompt</h3>
+        <div class="form-group">
+          <label class="form-label">AI Prompt</label>
+          <textarea class="form-input" id="cfg-ai-match-prompt" rows="6" placeholder="Edit the prompt used for scoring matches..."></textarea>
+        </div>
+      </div>
+      <div class="settings-card">
+        <h3>Edit tailor prompt</h3>
+        <div class="form-group">
+          <label class="form-label">AI Prompt</label>
+          <textarea class="form-input" id="cfg-ai-tailor-prompt" rows="6" placeholder="Edit the prompt used for tailoring bullets..."></textarea>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px">
+          <button class="btn btn-primary" onclick="saveSettings()">Save prompts</button>
+          <div id="ai-save-alert" class="alert" style="display:inline-flex;align-items:center"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+// State
+let allJobs = [];
+let showNewOnly = false;
+let cfg = {};
+let userResume = "";
+
+// Init
+document.addEventListener("DOMContentLoaded", () => {
+  loadStats();
+  loadJobs();
+  loadConfig();
+  loadResume();
+  setInterval(loadStats, 60000);
+  setInterval(() => { if(document.getElementById("tab-jobs").classList.contains("active")) loadJobs(); }, 120000);
+});
+
+// Tab switching
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  // Find nav item by onclick attribute and mark as active
+  const tabs = {"jobs": 0, "settings": 1};
+  const tabIndex = tabs[name];
+  if (tabIndex !== undefined) {
+    document.querySelectorAll(".nav-item")[tabIndex].classList.add("active");
+  }
+}
+
+// Stats
+async function loadStats() {
+  const r = await fetch("/api/stats");
+  const d = await r.json();
+  document.getElementById("stat-new").textContent = d.new;
+  document.getElementById("stat-total").textContent = d.total;
+  document.getElementById("stat-today").textContent = d.today;
+  const nb = document.getElementById("new-badge");
+  if (d.new > 0) { nb.style.display = ""; nb.textContent = d.new; }
+  else nb.style.display = "none";
+  if (d.last_checked && d.last_checked !== "Never") {
+    const dt = new Date(d.last_checked);
+    document.getElementById("last-check").textContent = "Last check: " + dt.toLocaleTimeString();
+  }
+}
+
+// Jobs
+async function loadJobs() {
+  const url = showNewOnly ? "/api/jobs?new=1" : "/api/jobs";
+  const r = await fetch(url);
+  allJobs = await r.json();
+  renderJobs();
+}
+
+function renderJobs() {
+  const q = document.getElementById("search-input").value.toLowerCase();
+  const list = document.getElementById("jobs-list");
+  let jobs = allJobs;
+  if (q) jobs = jobs.filter(j =>
+    (j.title||"").toLowerCase().includes(q) ||
+    (j.company||"").toLowerCase().includes(q) ||
+    (j.location||"").toLowerCase().includes(q)
+  );
+  if (!jobs.length) {
+    list.innerHTML = `<div class="empty-state">
+      <h3>${showNewOnly ? "No new jobs" : "No jobs yet"}</h3>
+      <p>${showNewOnly ? "All caught up! New jobs will appear here as they are found." : "Click Check for new jobs to start fetching live PM roles from LinkedIn."}</p>
+      <button class="btn btn-primary" onclick="fetchJobs()">Check now</button>
+    </div>`;
+    return;
+  }
+  list.innerHTML = jobs.map(j => {
+    const isNew = j.is_new;
+    const posted = j.posted ? new Date(j.posted).toLocaleDateString("en-IN", {day:"numeric",month:"short"}) : "–";
+    const applyUrl = j.url || "#";
+    return `<div class="job-card ${isNew ? "is-new" : ""}">
+      <div>
+        <div class="job-title-text">${j.title || "–"}</div>
+        <div class="job-company">${j.company || "–"}</div>
+        <div class="job-loc">📍 ${j.location || "–"}</div>
+        <div class="job-tags">
+          ${isNew ? '<span class="tag tag-new">New</span>' : ""}
+          <span class="tag tag-kw">${j.keyword || ""}</span>
+          <span class="tag-time">${posted}</span>
+        </div>
+      </div>
+      <div class="job-actions">
+        <a class="btn-sm btn-apply" href="${applyUrl}" target="_blank">Apply</a>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function fetchJobs() {
+  const btn = document.getElementById("fetch-btn");
+  btn.disabled = true;
+  btn.textContent = "Checking…";
+  await fetch("/api/fetch", {method:"POST"});
+  await new Promise(r => setTimeout(r, 4000));
+  await loadJobs();
+  await loadStats();
+  btn.disabled = false;
+  btn.textContent = "↻ Check for new jobs";
+}
+
+function toggleNewFilter() {
+  showNewOnly = !showNewOnly;
+  document.getElementById("filter-new-btn").classList.toggle("active", showNewOnly);
+  loadJobs();
+}
+
+async function markAllRead() {
+  await fetch("/api/mark-read", {method:"POST"});
+  await loadJobs();
+  await loadStats();
+}
+
+// Config
+async function loadResume() {
+  const r = await fetch("/api/resume");
+  const d = await r.json();
+  userResume = d.resume;
+  document.getElementById("resume-text").value = userResume;
+  document.getElementById("resume-preview").textContent = userResume;
+}
+
+async function saveResume() {
+  const resumeText = document.getElementById("resume-text").value.trim();
+  if (!resumeText) {
+    showResumeAlert("Please enter your resume first", "error");
+    return;
+  }
+  const r = await fetch("/api/resume", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({resume: resumeText})
+  });
+  const d = await r.json();
+  if (d.error) {
+    showResumeAlert(d.error, "error");
+  } else {
+    userResume = resumeText;
+    document.getElementById("resume-preview").textContent = resumeText;
+    showResumeAlert("✓ Resume saved successfully", "success");
+  }
+}
+
+function showResumeAlert(msg, type) {
+  const alert = document.getElementById("resume-alert");
+  alert.className = `alert ${type} visible`;
+  alert.textContent = msg;
+  setTimeout(() => alert.classList.remove("visible"), 4000);
+}
+
+function showScoreAlert(msg, type) {
+  const alert = document.getElementById("match-score-output");
+  alert.className = `alert ${type} visible`;
+  alert.textContent = msg;
+}
+
+function showTailorAlert(msg, type) {
+  const alert = document.getElementById("tailor-alert");
+  if (!alert) return;
+  alert.className = `alert ${type} visible`;
+  alert.textContent = msg;
+  setTimeout(() => alert.classList.remove("visible"), 4000);
+}
+
+async function computeMatchScore() {
+  const jobDesc = document.getElementById("match-jd-text").value.trim();
+  if (!jobDesc) {
+    showScoreAlert("Please paste a job description to score.", "error");
+    return;
+  }
+
+  const output = document.getElementById("match-score-output");
+  output.className = "alert";
+  output.textContent = "🔎 Calculating match score…";
+
+  const r = await fetch("/api/score-match", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({job_description: jobDesc})
+  });
+  const d = await r.json();
+  if (d.error) {
+    showScoreAlert(d.error, "error");
+  } else {
+    showScoreAlert(`Keyword match: ${d.keyword_score}% · Meaning match: ${d.meaning_score}%`, "success");
+  }
+}
+
+async function tailorBulletPoint() {
+  const jobDesc = document.getElementById("tailor-jd-text").value.trim();
+  const bullet = document.getElementById("bullet-text").value.trim();
+  const output = document.getElementById("tailored-bullet");
+
+  if (!jobDesc || !bullet) {
+    showTailorAlert("Provide both the job description and a resume bullet.", "error");
+    return;
+  }
+
+  output.value = "Tailoring bullet…";
+  const r = await fetch("/api/tailor-bullet", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({job_description: jobDesc, bullet: bullet})
+  });
+  const d = await r.json();
+  if (d.error) {
+    output.value = "";
+    showTailorAlert(d.error, "error");
+  } else {
+    output.value = d.tailored_bullet;
+    showTailorAlert("Customized bullet generated. Review and copy it.", "success");
+  }
+}
+
+async function loadConfig() {
+  const r = await fetch("/api/config");
+  cfg = await r.json();
+  document.getElementById("cfg-email-sender").value = cfg.email_sender || "";
+  document.getElementById("cfg-email-pass").value = cfg.email_password ? "••••••••" : "";
+  document.getElementById("cfg-email-to").value = cfg.email_recipient || "";
+  document.getElementById("cfg-alerts-enabled").checked = cfg.alerts_enabled || false;
+  document.getElementById("cfg-location").value = cfg.search_location || "India";
+  document.getElementById("cfg-interval").value = cfg.check_interval_minutes || 30;
+  document.getElementById("cfg-groq-key").value = cfg.groq_api_key ? "••••••••" : "";
+  document.getElementById("cfg-ai-match-prompt").value = cfg.ai_match_prompt || "";
+  document.getElementById("cfg-ai-tailor-prompt").value = cfg.ai_tailor_prompt || "";
+  document.getElementById("stat-alert").textContent = cfg.alerts_enabled ? "ON" : "OFF";
+  renderKeywords(cfg.search_keywords || []);
+}
+
+function renderKeywords(kws) {
+  document.getElementById("kw-list").innerHTML = kws.map((k,i) =>
+    `<span class="kw-tag">${k}<button class="kw-remove" onclick="removeKeyword(${i})">×</button></span>`
+  ).join("");
+}
+
+function addKeyword() {
+  const inp = document.getElementById("kw-input");
+  const val = inp.value.trim();
+  if (!val) return;
+  cfg.search_keywords = cfg.search_keywords || [];
+  if (!cfg.search_keywords.includes(val)) {
+    cfg.search_keywords.push(val);
+    renderKeywords(cfg.search_keywords);
+    saveKeywordSettings();
+  }
+  inp.value = "";
+}
+
+function removeKeyword(i) {
+  cfg.search_keywords.splice(i, 1);
+  renderKeywords(cfg.search_keywords);
+  saveKeywordSettings();
+}
+
+async function saveKeywordSettings() {
+  const payload = {search_keywords: cfg.search_keywords || []};
+  try {
+    const response = await fetch("/api/config", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      console.error("Keyword save failed:", data.error || "Unknown error");
+    } else {
+      await loadJobs();
+    }
+  } catch (err) {
+    console.error("Keyword save error:", err);
+  }
+}
+
+async function saveSettings() {
+  const passEl = document.getElementById("cfg-email-pass");
+  const groqKeyField = document.getElementById("cfg-groq-key");
+  const alertEl = document.getElementById("save-alert");
+  const aiAlertEl = document.getElementById("ai-save-alert");
+  
+  const payload = {
+    email_sender: document.getElementById("cfg-email-sender").value,
+    email_recipient: document.getElementById("cfg-email-to").value,
+    alerts_enabled: document.getElementById("cfg-alerts-enabled").checked,
+    search_location: document.getElementById("cfg-location").value,
+    check_interval_minutes: parseInt(document.getElementById("cfg-interval").value),
+    search_keywords: cfg.search_keywords || [],
+    ai_match_prompt: document.getElementById("cfg-ai-match-prompt").value,
+    ai_tailor_prompt: document.getElementById("cfg-ai-tailor-prompt").value
+  };
+  
+  if (passEl.value && passEl.value !== "••••••••") {
+    payload.email_password = passEl.value;
+  }
+  
+  const groqKey = groqKeyField.value.trim();
+  if (groqKey && groqKey !== "••••••••") {
+    payload.groq_api_key = groqKey;
+  }
+  
+  try {
+    const response = await fetch("/api/config", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      cfg = {...cfg, ...payload};
+      alertEl.className = "alert success visible";
+      alertEl.textContent = "✓ Settings saved";
+      alertEl.style.display = "block";
+      if (aiAlertEl) {
+        aiAlertEl.className = "alert success visible";
+        aiAlertEl.textContent = "✓ Prompts saved";
+        aiAlertEl.style.display = "block";
+      }
+      document.getElementById("stat-alert").textContent = cfg.alerts_enabled ? "ON" : "OFF";
+      if (groqKey && groqKey !== "••••••••") {
+        groqKeyField.value = "••••••••";
+      }
+      setTimeout(() => { alertEl.style.display = "none"; if(aiAlertEl) aiAlertEl.style.display = "none"; }, 3000);
+    } else {
+      const data = await response.json();
+      alertEl.className = "alert error visible";
+      alertEl.textContent = "✗ Error: " + (data.error || "Save failed");
+      if (aiAlertEl) {
+        aiAlertEl.className = "alert error visible";
+        aiAlertEl.textContent = "✗ Error: " + (data.error || "Save failed");
+        aiAlertEl.style.display = "block";
+      }
+      alertEl.style.display = "block";
+      setTimeout(() => { alertEl.style.display = "none"; if(aiAlertEl) aiAlertEl.style.display = "none"; }, 5000);
+    }
+  } catch (err) {
+    alertEl.className = "alert error visible";
+    alertEl.textContent = "✗ Connection error: " + err.message;
+    if (aiAlertEl) {
+      aiAlertEl.className = "alert error visible";
+      aiAlertEl.textContent = "✗ Connection error: " + err.message;
+      aiAlertEl.style.display = "block";
+    }
+    alertEl.style.display = "block";
+    setTimeout(() => { alertEl.style.display = "none"; if(aiAlertEl) aiAlertEl.style.display = "none"; }, 5000);
+  }
+}
+
+async function testEmail() {
+  const passEl = document.getElementById("cfg-email-pass");
+  const payload = {
+    email_sender: document.getElementById("cfg-email-sender").value,
+    email_recipient: document.getElementById("cfg-email-to").value,
+    smtp_host: "smtp.gmail.com", smtp_port: 587
+  };
+  if (passEl.value && passEl.value !== "••••••••") payload.email_password = passEl.value;
+  const r = await fetch("/api/test-email", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+  const d = await r.json();
+  const alert = document.getElementById("email-alert");
+  if (d.status === "sent") {
+    alert.className = "alert success visible";
+    alert.textContent = "✓ Test email sent — check your inbox";
+  } else {
+    alert.className = "alert error visible";
+    alert.textContent = "✗ " + (d.error || "Failed to send");
+  }
+  setTimeout(() => alert.classList.remove("visible"), 5000);
+}
+</script>
+</body>
+</html>
