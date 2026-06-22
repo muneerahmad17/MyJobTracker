@@ -28,7 +28,7 @@ BASE = os.path.dirname(__file__)
 DATA_FILE  = os.path.join(BASE, "data", "jobs.json")
 SEEN_FILE  = os.path.join(BASE, "data", "seen.json")
 CFG_FILE   = os.path.join(BASE, "data", "config.json")
-RESUME_FILE = os.path.join(BASE, "data", "user_resume.txt")
+RESUMES_FILE = os.path.join(BASE, "data", "resumes.json")
 os.makedirs(os.path.join(BASE, "data"), exist_ok=True)
 os.makedirs(os.path.join(BASE, "resumes"), exist_ok=True)
 
@@ -100,7 +100,7 @@ Resume:
 
 DEFAULT_AI_TAILOR_PROMPT = """You are a resume optimization assistant.
 Rewrite the resume bullet to make it more relevant to the job description while preserving the same accomplishment.
-Return only the revised bullet text, no extra commentary.
+Return only the revised bullet text, no extra commentary. Also, I can provide multiple bullet points separated by a line; in that case, you need to tailor and provide the updated bullet points. Try to keep the word count as similar as possible to the original bullet.
 Job description:
 {job_description}
 
@@ -122,7 +122,10 @@ def load_config():
         "alerts_enabled": False,
         "groq_api_key": "",
         "ai_match_prompt": DEFAULT_AI_MATCH_PROMPT,
-        "ai_tailor_prompt": DEFAULT_AI_TAILOR_PROMPT
+        "ai_tailor_prompt": DEFAULT_AI_TAILOR_PROMPT,
+        "selected_resume": "Primary",
+        "ai_match_prompt_version": 1,
+        "ai_tailor_prompt_version": 1
     }
     if os.path.exists(CFG_FILE):
         with open(CFG_FILE) as f:
@@ -154,17 +157,24 @@ def save_seen(seen):
     with open(SEEN_FILE, "w") as f:
         json.dump(list(seen), f)
 
-def load_user_resume():
-    """Load user's uploaded resume, fall back to BASE_RESUME if not set"""
-    if os.path.exists(RESUME_FILE):
-        with open(RESUME_FILE, "r") as f:
-            return f.read()
-    return BASE_RESUME
+def load_resumes():
+    """Load all named resumes from JSON file"""
+    if os.path.exists(RESUMES_FILE):
+        with open(RESUMES_FILE, "r") as f:
+            return json.load(f)
+    return {"Primary": BASE_RESUME}
 
-def save_user_resume(resume_text):
-    """Save user's resume to file"""
-    with open(RESUME_FILE, "w") as f:
-        f.write(resume_text)
+def save_resumes(resumes):
+    """Save all named resumes to JSON file"""
+    with open(RESUMES_FILE, "w") as f:
+        json.dump(resumes, f, indent=2)
+
+def get_selected_resume():
+    """Get the currently selected resume text"""
+    cfg = load_config()
+    selected = cfg.get("selected_resume", "Primary")
+    resumes = load_resumes()
+    return resumes.get(selected, BASE_RESUME)
 
 # ── LinkedIn scraper ──────────────────────────────────────────────────────────
 HEADERS = {
@@ -733,7 +743,7 @@ def ai_score_match(job_description, resume_text, cfg):
     keyword_score, meaning_score = parse_scores_from_text(content)
     if keyword_score is None or meaning_score is None:
         raise ValueError(f"Unable to parse AI score response: {content}")
-    return keyword_score, meaning_score
+    return keyword_score, meaning_score, cfg.get("ai_match_prompt_version", 1)
 
 
 def ai_tailor_bullet(job_description, bullet_text, cfg):
@@ -745,9 +755,20 @@ def ai_tailor_bullet(job_description, bullet_text, cfg):
     ]
     content = call_ai_completion(cfg, messages)
     if not content:
-        return bullet_text
-    first_line = content.strip().splitlines()[0].strip()
-    return re.sub(r'^["\-\u2022\s]+', '', first_line)
+        return bullet_text, cfg.get("ai_tailor_prompt_version", 1)
+    
+    # Process all lines to support multiple bullet points
+    lines = content.strip().splitlines()
+    processed_lines = []
+    for line in lines:
+        # Clean up each line: remove leading quotes, dashes, bullet points, and whitespace
+        cleaned = re.sub(r'^["\-\u2022\s]+', '', line.strip())
+        if cleaned:  # Only add non-empty lines
+            processed_lines.append(cleaned)
+    
+    # Join all processed lines with newline to support multiple bullets
+    result = '\n'.join(processed_lines)
+    return result, cfg.get("ai_tailor_prompt_version", 1)
 
 
 # ── Flask routes ──────────────────────────────────────────────────────────────
@@ -779,8 +800,19 @@ def api_fetch():
 @app.route("/api/config", methods=["GET", "POST"])
 def api_config():
     if request.method == "POST":
+        import time
         cfg = load_config()
         data = request.json
+        
+        # Track prompt updates with version numbers and timestamps
+        if "ai_match_prompt" in data and data["ai_match_prompt"] != cfg.get("ai_match_prompt"):
+            cfg["ai_match_prompt_version"] = cfg.get("ai_match_prompt_version", 1) + 1
+            cfg["ai_match_prompt_updated_at"] = time.time()
+        
+        if "ai_tailor_prompt" in data and data["ai_tailor_prompt"] != cfg.get("ai_tailor_prompt"):
+            cfg["ai_tailor_prompt_version"] = cfg.get("ai_tailor_prompt_version", 1) + 1
+            cfg["ai_tailor_prompt_updated_at"] = time.time()
+        
         cfg.update(data)
         save_config(cfg)
         if "search_keywords" in data:
@@ -790,7 +822,15 @@ def api_config():
             if len(filtered_jobs) != len(jobs):
                 save_jobs(filtered_jobs)
         restart_scheduler()
-        return jsonify({"status": "saved"})
+        
+        # Return version info so frontend knows prompts were updated
+        return jsonify({
+            "status": "saved",
+            "ai_match_prompt_version": cfg.get("ai_match_prompt_version"),
+            "ai_tailor_prompt_version": cfg.get("ai_tailor_prompt_version"),
+            "ai_match_prompt_updated_at": cfg.get("ai_match_prompt_updated_at"),
+            "ai_tailor_prompt_updated_at": cfg.get("ai_tailor_prompt_updated_at")
+        })
     cfg = load_config()
     # mask password and Groq key
     safe = cfg.copy()
@@ -804,7 +844,7 @@ def api_config():
 @app.route("/api/download-resume", methods=["POST"])
 def api_download_resume():
     data = request.json
-    user_resume = load_user_resume()
+    user_resume = get_selected_resume()
     resume_text = data.get("resume", user_resume)
     job_title = data.get("job_title", "role")
     company = data.get("company", "company")
@@ -839,13 +879,17 @@ def api_score_match():
     if not is_ai_configured(cfg):
         return jsonify({"error": "AI agent is not configured. Please add your AI API key in Settings."}), 400
 
-    resume_text = load_user_resume()
+    resume_text = get_selected_resume()
     try:
-        keyword_score, meaning_score = ai_score_match(job_description, resume_text, cfg)
+        keyword_score, meaning_score, prompt_version = ai_score_match(job_description, resume_text, cfg)
     except Exception as e:
         print(f"[AI score] Error: {e}")
         return jsonify({"error": f"AI scoring failed: {e}"}), 500
-    return jsonify({"keyword_score": keyword_score, "meaning_score": meaning_score})
+    return jsonify({
+        "keyword_score": keyword_score,
+        "meaning_score": meaning_score,
+        "prompt_version": prompt_version
+    })
 
 @app.route("/api/tailor-bullet", methods=["POST"])
 def api_tailor_bullet():
@@ -859,27 +903,71 @@ def api_tailor_bullet():
         return jsonify({"error": "AI agent is not configured. Please add your AI API key in Settings."}), 400
 
     try:
-        tailored_bullet = ai_tailor_bullet(job_description, bullet_text, cfg)
+        tailored_bullet, prompt_version = ai_tailor_bullet(job_description, bullet_text, cfg)
     except Exception as e:
         print(f"[AI tailor] Error: {e}")
         return jsonify({"error": f"AI bullet tailoring failed: {e}"}), 500
-    return jsonify({"tailored_bullet": tailored_bullet})
+    return jsonify({
+        "tailored_bullet": tailored_bullet,
+        "prompt_version": prompt_version
+    })
 
-@app.route("/api/resume", methods=["GET", "POST"])
+@app.route("/api/resume", methods=["GET", "POST", "DELETE"])
 def api_resume():
-    if request.method == "POST":
+    if request.method == "GET":
+        resumes = load_resumes()
+        cfg = load_config()
+        selected = cfg.get("selected_resume", "Primary")
+        return jsonify({"resumes": resumes, "selected": selected})
+    elif request.method == "POST":
         data = request.json
+        resume_name = data.get("name", "Primary")
         resume_text = data.get("resume", "")
         if not resume_text:
             return jsonify({"error": "Resume text is required"}), 400
+        if not resume_name:
+            return jsonify({"error": "Resume name is required"}), 400
         try:
-            save_user_resume(resume_text)
-            return jsonify({"status": "saved"})
+            resumes = load_resumes()
+            resumes[resume_name] = resume_text
+            save_resumes(resumes)
+            cfg = load_config()
+            cfg["selected_resume"] = resume_name
+            save_config(cfg)
+            return jsonify({"status": "saved", "name": resume_name})
         except Exception as e:
             return jsonify({"error": str(e)}), 500
-    else:  # GET
-        resume = load_user_resume()
-        return jsonify({"resume": resume})
+    elif request.method == "DELETE":
+        data = request.json
+        resume_name = data.get("name")
+        if not resume_name or resume_name == "Primary":
+            return jsonify({"error": "Cannot delete Primary resume"}), 400
+        try:
+            resumes = load_resumes()
+            if resume_name in resumes:
+                del resumes[resume_name]
+                save_resumes(resumes)
+                return jsonify({"status": "deleted"})
+            return jsonify({"error": "Resume not found"}), 404
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
+
+@app.route("/api/resume/select", methods=["POST"])
+def api_select_resume():
+    data = request.json
+    resume_name = data.get("name")
+    if not resume_name:
+        return jsonify({"error": "Resume name is required"}), 400
+    resumes = load_resumes()
+    if resume_name not in resumes:
+        return jsonify({"error": "Resume not found"}), 404
+    try:
+        cfg = load_config()
+        cfg["selected_resume"] = resume_name
+        save_config(cfg)
+        return jsonify({"status": "selected", "name": resume_name})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/api/mark-read", methods=["POST"])
 def api_mark_read():

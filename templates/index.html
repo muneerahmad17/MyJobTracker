@@ -65,10 +65,26 @@
   .btn{padding:7px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all 0.15s;font-family:var(--font)}
   .btn-primary{background:var(--green);color:#000;border-color:var(--green)}
   .btn-primary:hover{background:var(--green2)}
+  .btn-secondary{background:var(--bg3);color:var(--text2);border-color:var(--border)}
+  .btn-secondary:hover{background:var(--bg2);color:var(--text)}
+  .btn-danger{background:#d9534f;color:#fff;border-color:#d9534f}
+  .btn-danger:hover{background:#c9302c}
   .btn-ghost{background:transparent;color:var(--text2);border-color:var(--border)}
   .btn-ghost:hover{background:var(--bg3);color:var(--text)}
   .btn-ghost.active{border-color:var(--green);color:var(--green);background:var(--green-bg)}
   .btn:disabled{opacity:0.5;cursor:not-allowed}
+  
+  /* Toast notifications */
+  .toast-container{position:fixed;top:20px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:10px;max-width:300px}
+  .toast{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 16px;box-shadow:0 4px 12px rgba(0,0,0,0.15);animation:slideIn 0.3s ease-out;font-size:13px;line-height:1.5}
+  .toast.success{border-left:4px solid var(--green);background:var(--green-bg)}
+  .toast.error{border-left:4px solid #d9534f;background:#fff3f3}
+  .toast.info{border-left:4px solid var(--blue);background:#f0f7ff}
+  @keyframes slideIn{from{transform:translateX(400px);opacity:0}to{transform:translateX(0);opacity:1}}
+  @keyframes slideOut{from{transform:translateX(0);opacity:1}to{transform:translateX(400px);opacity:0}}
+  .toast.fade-out{animation:slideOut 0.3s ease-in}
+  .prompt-version-badge{display:inline-block;background:var(--bg3);padding:2px 6px;border-radius:4px;font-size:11px;color:var(--text2);margin-left:6px}
+  
   .search-box{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 12px;color:var(--text);font-size:13px;font-family:var(--font);width:220px}
   .search-box:focus{outline:none;border-color:var(--border2)}
   .search-box::placeholder{color:var(--text3)}
@@ -260,11 +276,26 @@
         <p style="font-size:12px;color:var(--text3);margin-top:12px;line-height:1.6">Built for: Muneer Ahmad<br>Stack: Python + Flask</p>
       </div>
       <div class="settings-card">
-        <h3>Your resume</h3>
+        <h3>Your resumes</h3>
         <div class="form-group">
-          <label class="form-label">Upload or paste your resume</label>
+          <label class="form-label">Select or create resume</label>
+          <div style="display:flex; gap:8px; margin-bottom:12px">
+            <select class="form-input" id="resume-selector" onchange="loadSelectedResume()" style="flex:1; height:36px">
+              <option>Loading resumes...</option>
+            </select>
+            <button class="btn btn-secondary" onclick="addNewResume()" style="width:100px">+ Add</button>
+          </div>
+          <div id="resume-name-editor" style="display:none; margin-bottom:12px">
+            <input class="form-input" id="resume-name-input" type="text" placeholder="Enter resume name" style="margin-bottom:8px">
+            <button class="btn btn-primary" onclick="renameCurrentResume()" style="width:100%; margin-bottom:6px">Rename</button>
+            <button class="btn btn-secondary" onclick="cancelRenameResume()" style="width:100%">Cancel</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Edit resume</label>
           <textarea class="form-input" id="resume-text" rows="12" placeholder="Paste your resume in plain text format here. This will be used as the base for all resume actions."></textarea>
           <button class="btn btn-primary" onclick="saveResume()" style="width:100%;margin-top:10px">💾 Save resume</button>
+          <button class="btn btn-danger" id="delete-resume-btn" onclick="deleteCurrentResume()" style="width:100%;margin-top:6px; display:none">🗑 Delete resume</button>
           <div id="resume-alert" class="alert"></div>
         </div>
         <div class="form-group" style="margin-top:12px">
@@ -292,6 +323,12 @@
     <div class="page-header">
       <div class="page-title">AI Tools</div>
       <div class="page-sub">Score jobs and tailor your resume with AI</div>
+    </div>
+    <div class="form-group" style="margin-bottom:20px; background:var(--card); padding:16px; border-radius:var(--radius-lg); border:1px solid var(--border)">
+      <label class="form-label">Selected resume for AI tools</label>
+      <select class="form-input" id="ai-resume-selector" style="height:36px">
+        <option>Loading resumes...</option>
+      </select>
     </div>
     <div class="settings-grid">
       <div class="settings-card">
@@ -356,7 +393,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadStats();
   loadJobs();
   loadConfig();
-  loadResume();
+  loadResumes();
   setInterval(loadStats, 60000);
   setInterval(() => { if(document.getElementById("tab-jobs").classList.contains("active")) loadJobs(); }, 120000);
 });
@@ -461,34 +498,142 @@ async function markAllRead() {
   await loadStats();
 }
 
-// Config
-async function loadResume() {
+// Config - Multi-resume management
+let allResumes = {};
+let selectedResumeName = "Primary";
+
+async function loadResumes() {
   const r = await fetch("/api/resume");
   const d = await r.json();
-  userResume = d.resume;
-  document.getElementById("resume-text").value = userResume;
-  document.getElementById("resume-preview").textContent = userResume;
+  allResumes = d.resumes || {"Primary": ""};
+  selectedResumeName = d.selected || "Primary";
+  
+  // Update resume selector dropdown
+  const selector = document.getElementById("resume-selector");
+  selector.innerHTML = Object.keys(allResumes).map(name => 
+    `<option value="${name}" ${name === selectedResumeName ? "selected" : ""}>${name}</option>`
+  ).join("");
+  
+  // Update AI tools selector dropdown
+  const aiSelector = document.getElementById("ai-resume-selector");
+  aiSelector.innerHTML = Object.keys(allResumes).map(name => 
+    `<option value="${name}" ${name === selectedResumeName ? "selected" : ""}>${name}</option>`
+  ).join("");
+  
+  // Load the selected resume into the editor
+  loadSelectedResume();
+}
+
+async function loadSelectedResume() {
+  const selector = document.getElementById("resume-selector");
+  selectedResumeName = selector.value;
+  const resumeText = allResumes[selectedResumeName] || "";
+  document.getElementById("resume-text").value = resumeText;
+  document.getElementById("resume-preview").textContent = resumeText;
+  
+  // Show/hide delete button (can't delete Primary)
+  const deleteBtn = document.getElementById("delete-resume-btn");
+  deleteBtn.style.display = selectedResumeName === "Primary" ? "none" : "block";
 }
 
 async function saveResume() {
+  const selector = document.getElementById("resume-selector");
+  const resumeName = selector.value;
   const resumeText = document.getElementById("resume-text").value.trim();
+  
   if (!resumeText) {
     showResumeAlert("Please enter your resume first", "error");
     return;
   }
+  
   const r = await fetch("/api/resume", {
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({resume: resumeText})
+    body: JSON.stringify({name: resumeName, resume: resumeText})
   });
   const d = await r.json();
+  
   if (d.error) {
     showResumeAlert(d.error, "error");
   } else {
-    userResume = resumeText;
+    allResumes[resumeName] = resumeText;
+    selectedResumeName = resumeName;
     document.getElementById("resume-preview").textContent = resumeText;
     showResumeAlert("✓ Resume saved successfully", "success");
   }
+}
+
+function addNewResume() {
+  const newName = prompt("Enter name for new resume:", "Resume 2");
+  if (!newName) return;
+  if (allResumes[newName]) {
+    showResumeAlert("Resume with this name already exists", "error");
+    return;
+  }
+  allResumes[newName] = "";
+  const selector = document.getElementById("resume-selector");
+  selector.innerHTML = Object.keys(allResumes).map(name => 
+    `<option value="${name}">${name}</option>`
+  ).join("");
+  selector.value = newName;
+  loadSelectedResume();
+  showResumeAlert("New resume created. Start editing!", "success");
+}
+
+function deleteCurrentResume() {
+  if (selectedResumeName === "Primary") {
+    showResumeAlert("Cannot delete Primary resume", "error");
+    return;
+  }
+  if (!confirm(`Delete resume "${selectedResumeName}"?`)) return;
+  
+  fetch("/api/resume", {
+    method:"DELETE",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({name: selectedResumeName})
+  }).then(r => r.json()).then(d => {
+    if (d.error) {
+      showResumeAlert(d.error, "error");
+    } else {
+      delete allResumes[selectedResumeName];
+      selectedResumeName = "Primary";
+      loadResumes();
+      showResumeAlert("Resume deleted", "success");
+    }
+  });
+}
+
+function renameCurrentResume() {
+  document.getElementById("resume-name-editor").style.display = "block";
+  document.getElementById("resume-name-input").value = selectedResumeName;
+  document.getElementById("resume-name-input").focus();
+}
+
+function cancelRenameResume() {
+  document.getElementById("resume-name-editor").style.display = "none";
+  document.getElementById("resume-name-input").value = "";
+}
+
+function showToast(msg, type = "info") {
+  // Create toast container if it doesn't exist
+  let container = document.getElementById("toast-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toast-container";
+    container.className = "toast-container";
+    document.body.appendChild(container);
+  }
+  
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.innerHTML = msg;
+  container.appendChild(toast);
+  
+  // Auto-remove after 4 seconds
+  setTimeout(() => {
+    toast.classList.add("fade-out");
+    setTimeout(() => toast.remove(), 300);
+  }, 4000);
 }
 
 function showResumeAlert(msg, type) {
@@ -501,14 +646,14 @@ function showResumeAlert(msg, type) {
 function showScoreAlert(msg, type) {
   const alert = document.getElementById("match-score-output");
   alert.className = `alert ${type} visible`;
-  alert.textContent = msg;
+  alert.innerHTML = msg;
 }
 
 function showTailorAlert(msg, type) {
   const alert = document.getElementById("tailor-alert");
   if (!alert) return;
   alert.className = `alert ${type} visible`;
-  alert.textContent = msg;
+  alert.innerHTML = msg;
   setTimeout(() => alert.classList.remove("visible"), 4000);
 }
 
@@ -518,6 +663,15 @@ async function computeMatchScore() {
     showScoreAlert("Please paste a job description to score.", "error");
     return;
   }
+
+  // Update the selected resume
+  const aiSelector = document.getElementById("ai-resume-selector");
+  const selectedResume = aiSelector.value;
+  await fetch("/api/resume/select", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({name: selectedResume})
+  });
 
   const output = document.getElementById("match-score-output");
   output.className = "alert";
@@ -531,8 +685,11 @@ async function computeMatchScore() {
   const d = await r.json();
   if (d.error) {
     showScoreAlert(d.error, "error");
+    showToast(`❌ Error: ${d.error}`, "error");
   } else {
-    showScoreAlert(`Keyword match: ${d.keyword_score}% · Meaning match: ${d.meaning_score}%`, "success");
+    const versionBadge = d.prompt_version ? ` <span class="prompt-version-badge">Prompt v${d.prompt_version}</span>` : "";
+    showScoreAlert(`Keyword match: ${d.keyword_score}% · Meaning match: ${d.meaning_score}%${versionBadge}`, "success");
+    showToast(`✓ Match scored using Prompt v${d.prompt_version || 1}`, "success");
   }
 }
 
@@ -546,6 +703,15 @@ async function tailorBulletPoint() {
     return;
   }
 
+  // Update the selected resume
+  const aiSelector = document.getElementById("ai-resume-selector");
+  const selectedResume = aiSelector.value;
+  await fetch("/api/resume/select", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({name: selectedResume})
+  });
+
   output.value = "Tailoring bullet…";
   const r = await fetch("/api/tailor-bullet", {
     method: "POST",
@@ -556,9 +722,12 @@ async function tailorBulletPoint() {
   if (d.error) {
     output.value = "";
     showTailorAlert(d.error, "error");
+    showToast(`❌ Error: ${d.error}`, "error");
   } else {
     output.value = d.tailored_bullet;
-    showTailorAlert("Customized bullet generated. Review and copy it.", "success");
+    const versionInfo = d.prompt_version ? ` (Prompt v${d.prompt_version})` : "";
+    showTailorAlert(`Customized bullet generated${versionInfo}. Review and copy it.`, "success");
+    showToast(`✓ Bullet tailored using Prompt v${d.prompt_version || 1}`, "success");
   }
 }
 
@@ -658,12 +827,32 @@ async function saveSettings() {
     if (response.ok) {
       const data = await response.json();
       cfg = {...cfg, ...payload};
+      
+      // Update prompt versions in config
+      if (data.ai_match_prompt_version) cfg.ai_match_prompt_version = data.ai_match_prompt_version;
+      if (data.ai_tailor_prompt_version) cfg.ai_tailor_prompt_version = data.ai_tailor_prompt_version;
+      
       alertEl.className = "alert success visible";
       alertEl.textContent = "✓ Settings saved";
       alertEl.style.display = "block";
+      
+      // Track which prompts were updated
+      const promptsUpdated = [];
+      if (data.ai_match_prompt_version) promptsUpdated.push(`Match Scorer (v${data.ai_match_prompt_version})`);
+      if (data.ai_tailor_prompt_version) promptsUpdated.push(`Bullet Tailor (v${data.ai_tailor_prompt_version})`);
+      
+      // Show which prompts were updated
       if (aiAlertEl) {
+        let updateMsg = "✓ ";
+        
+        if (promptsUpdated.length > 0) {
+          updateMsg += "Prompts updated: " + promptsUpdated.join(", ");
+        } else {
+          updateMsg += "Prompts saved";
+        }
+        
         aiAlertEl.className = "alert success visible";
-        aiAlertEl.textContent = "✓ Prompts saved";
+        aiAlertEl.textContent = updateMsg;
         aiAlertEl.style.display = "block";
       }
       document.getElementById("stat-alert").textContent = cfg.alerts_enabled ? "ON" : "OFF";
@@ -671,6 +860,13 @@ async function saveSettings() {
         groqKeyField.value = "••••••••";
       }
       setTimeout(() => { alertEl.style.display = "none"; if(aiAlertEl) aiAlertEl.style.display = "none"; }, 3000);
+      
+      // Show toast notification for prompt updates
+      if (promptsUpdated && promptsUpdated.length > 0) {
+        showToast(`✓ Prompts Updated: ${promptsUpdated.join(", ")}`, "success");
+      } else if (data.ai_match_prompt_version || data.ai_tailor_prompt_version) {
+        showToast("✓ All settings saved successfully", "success");
+      }
     } else {
       const data = await response.json();
       alertEl.className = "alert error visible";
